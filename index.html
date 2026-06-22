@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Vampire Clone Survivors</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; background:#0a0a12; overflow:hidden;
+    font-family:"Segoe UI","Hiragino Sans","Yu Gothic",sans-serif; color:#fff; user-select:none; }
+  #game { position:fixed; inset:0; }
+  canvas { display:block; width:100%; height:100%; background:#11131f; touch-action:none; }
+
+  .overlay { position:fixed; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:18px; z-index:50;
+    background:rgba(5,6,15,.88); backdrop-filter:blur(3px); padding:20px; }
+  .hidden { display:none !important; }
+  h1 { font-size:clamp(28px,6vw,52px); letter-spacing:2px;
+    background:linear-gradient(90deg,#ff5d8f,#ffc371); -webkit-background-clip:text;
+    -webkit-text-fill-color:transparent; text-shadow:0 0 30px rgba(255,93,143,.3); }
+  h2 { font-size:clamp(20px,4vw,32px); }
+  p.sub { color:#9aa0c0; font-size:14px; }
+
+  .btn { background:linear-gradient(135deg,#6a5cff,#a14bff); border:none; color:#fff;
+    padding:14px 30px; font-size:18px; border-radius:12px; cursor:pointer; font-weight:700;
+    box-shadow:0 6px 20px rgba(106,92,255,.4); transition:transform .1s; }
+  .btn:active { transform:scale(.95); }
+
+  #charGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+    gap:12px; max-width:760px; width:100%; max-height:62vh; overflow-y:auto; padding:6px; }
+  .char-card { background:#1a1d30; border:2px solid #2a2e48; border-radius:14px;
+    padding:14px; cursor:pointer; transition:all .15s; text-align:center; }
+  .char-card:hover { border-color:#6a5cff; transform:translateY(-3px); }
+  .char-emoji { font-size:38px; }
+  .char-name { font-weight:700; margin:4px 0; font-size:16px; }
+  .char-desc { font-size:12px; color:#9aa0c0; line-height:1.4; }
+  .char-skill { font-size:11px; color:#ffc371; margin-top:6px; line-height:1.4; }
+
+  #stageGrid { display:flex; flex-wrap:wrap; gap:12px; justify-content:center; max-width:680px; }
+  .stage-card { background:#1a1d30; border:2px solid #2a2e48; border-radius:14px;
+    padding:18px 22px; cursor:pointer; transition:all .15s; width:130px; text-align:center; }
+  .stage-card:hover { border-color:#ffc371; transform:translateY(-3px); }
+  .stage-emoji { font-size:34px; }
+
+  #upgradeCards { display:flex; gap:14px; flex-wrap:wrap; justify-content:center; max-width:760px; }
+  .up-card { background:#1a1d30; border:2px solid #3a3e60; border-radius:14px;
+    padding:20px 16px; width:200px; cursor:pointer; transition:all .15s; }
+  .up-card:hover { border-color:#ffc371; transform:translateY(-4px); box-shadow:0 8px 24px rgba(255,195,113,.25); }
+  .up-card.signature { border-color:#ffd95c; background:linear-gradient(160deg,#2a2412,#1a1d30); }
+  .up-icon { font-size:40px; text-align:center; }
+  .up-name { font-weight:700; margin:8px 0 6px; font-size:17px; }
+  .up-lvl { font-size:12px; color:#ffc371; font-weight:700; }
+  .up-text { font-size:13px; color:#aeb3d0; line-height:1.5; margin-top:6px; }
+  .up-tag { font-size:10px; color:#ffd95c; font-weight:700; letter-spacing:1px; }
+
+  #hud { position:fixed; top:0; left:0; right:0; z-index:20; padding:8px 12px; pointer-events:none; }
+  #xpBar { height:10px; background:#222640; border-radius:6px; overflow:hidden; }
+  #xpFill { height:100%; width:0%; background:linear-gradient(90deg,#4be1ff,#6a5cff); transition:width .1s; }
+  #hudRow { display:flex; justify-content:space-between; align-items:center;
+    margin-top:5px; font-size:13px; font-weight:700; text-shadow:0 1px 3px #000; }
+  #hpBar { height:8px; width:160px; max-width:40vw; background:#3a1020; border-radius:5px; overflow:hidden; margin-top:3px; }
+  #hpFill { height:100%; width:100%; background:linear-gradient(90deg,#ff4d6d,#ff8e72); transition:width .15s; }
+
+  #gachaFx { position:fixed; inset:0; z-index:60; display:flex; align-items:center;
+    justify-content:center; flex-direction:column; gap:10px; cursor:pointer; }
+  #gachaBox { font-size:90px; animation:shake .25s infinite; }
+  @keyframes shake { 0%,100%{transform:translate(0,0) rotate(0)} 25%{transform:translate(-6px,3px) rotate(-5deg)}
+    50%{transform:translate(5px,-4px) rotate(4deg)} 75%{transform:translate(-4px,-3px) rotate(-3deg)} }
+  #gachaRays { position:absolute; width:600px; height:600px; border-radius:50%;
+    background:conic-gradient(from 0deg,transparent,rgba(255,215,0,.35),transparent,
+      rgba(255,215,0,.35),transparent,rgba(255,215,0,.35),transparent,rgba(255,215,0,.35),transparent);
+    animation:spin 3s linear infinite; opacity:0; transition:opacity .3s; }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  .gacha-reveal { font-size:30px; font-weight:900; text-align:center; opacity:0;
+    transform:scale(.4); transition:all .4s cubic-bezier(.2,1.5,.4,1); padding:0 20px; }
+  .gacha-reveal.show { opacity:1; transform:scale(1); }
+
+  #joy { position:fixed; bottom:30px; left:30px; width:120px; height:120px; z-index:15;
+    border-radius:50%; background:rgba(255,255,255,.06); border:2px solid rgba(255,255,255,.15); display:none; }
+  #joyStick { position:absolute; width:50px; height:50px; border-radius:50%;
+    background:rgba(255,255,255,.3); left:35px; top:35px; }
+
+  .float { position:fixed; font-weight:900; pointer-events:none; z-index:30;
+    text-shadow:0 2px 4px #000; animation:floatUp .8s ease-out forwards; }
+  @keyframes floatUp { to{ transform:translateY(-40px); opacity:0; } }
+</style>
+</head>
+<body>
+<div id="game">
+  <canvas id="cv"></canvas>
+
+  <div id="hud" class="hidden">
+    <div id="xpBar"><div id="xpFill"></div></div>
+    <div id="hudRow">
+      <span id="lvlText">Lv.1</span>
+      <span id="timerText">00:00</span>
+      <span id="killText">☠ 0</span>
+    </div>
+    <div id="hpBar"><div id="hpFill"></div></div>
+  </div>
+
+  <div id="joy"><div id="joyStick"></div></div>
+
+  <div id="titleScreen" class="overlay">
+    <h1>VAMPIRE CLONE<br>SURVIVORS</h1>
+    <p class="sub">WASD / 矢印キー / 画面ドラッグで移動・自動で攻撃</p>
+    <button class="btn" id="startBtn">▶ ゲーム開始</button>
+  </div>
+
+  <div id="charScreen" class="overlay hidden">
+    <h2>キャラクター選択</h2>
+    <div id="charGrid"></div>
+  </div>
+
+  <div id="stageScreen" class="overlay hidden">
+    <h2>ステージ選択</h2>
+    <div id="stageGrid"></div>
+  </div>
+
+  <div id="upgradeScreen" class="overlay hidden">
+    <h2>⬆ LEVEL UP!</h2>
+    <p class="sub">強化を1つ選択</p>
+    <div id="upgradeCards"></div>
+  </div>
+
+  <div id="gachaFx" class="hidden">
+    <div id="gachaRays"></div>
+    <div id="gachaBox">🎁</div>
+    <div id="gachaReveal" class="gacha-reveal"></div>
+  </div>
+
+  <div id="resultScreen" class="overlay hidden">
+    <h1 id="resultTitle">GAME OVER</h1>
+    <p class="sub" id="resultStats"></p>
+    <button class="btn" id="retryBtn">タイトルへ</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let W=0,H=0;
+function resize(){ W=cv.width=innerWidth; H=cv.height=innerHeight; }
+addEventListener('resize',resize); resize();
+
+const $ = id => document.getElementById(id);
+const rand=(a,b)=>a+Math.random()*(b-a);
+const dist=(x1,y1,x2,y2)=>Math.hypot(x1-x2,y1-y2);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* =========================================================
+   キャラクター定義（11体・固有能力＋固有強化 signature）
+========================================================= */
+const CHARACTERS = [
+  {name:"ナイト", emoji:"⚔️", color:"#9ecbff", stats:{hp:120,spd:3,dmg:1.15}, weapon:"slash",
+    desc:"斬撃でバランス型。",
+    signature:{id:"kn_guard", icon:"🛡️", name:"鉄壁の構え", max:5,
+      text:lv=>`被ダメ -10% & 最大HP+20 (Lv.${lv})`, apply:p=>{p.dmgReduce+=0.10;p.maxHp+=20;p.hp+=20;}}},
+  {name:"アーチャー", emoji:"🏹", color:"#9effb0", stats:{hp:90,spd:3.2,dmg:1.0}, weapon:"arrow",
+    desc:"長射程・貫通する矢。",
+    signature:{id:"ar_multi", icon:"🎯", name:"イーグルアイ", max:4,
+      text:lv=>`矢の貫通+1 & 弾速+20% (Lv.${lv})`, apply:p=>{p.pierce++;p.bulletSpd*=1.2;}}},
+  {name:"メイジ", emoji:"🔮", color:"#d59eff", stats:{hp:75,spd:3,dmg:1.0}, weapon:"fireball",
+    desc:"範囲爆発する火球。",
+    signature:{id:"mg_blast", icon:"💣", name:"大爆発", max:5,
+      text:lv=>`爆発範囲+30% & 爆風ダメ+25% (Lv.${lv})`, apply:p=>{p.explodeRadius*=1.3;p.explodeDmg*=1.25;}}},
+  {name:"ローグ", emoji:"🗡️", color:"#ffe39e", stats:{hp:85,spd:3.6,dmg:0.85}, weapon:"dagger",
+    desc:"高速連射のダガー。",
+    signature:{id:"rg_flurry", icon:"🌀", name:"乱れ突き", max:5,
+      text:lv=>`攻撃速度-15% & クリ率+5% (Lv.${lv})`, apply:p=>{p.mRate*=0.85;p.crit+=0.05;}}},
+  {name:"ガーディアン", emoji:"🛡️", color:"#9effe6", stats:{hp:180,spd:2.6,dmg:1.0}, weapon:"aura",
+    desc:"周囲常時ダメージ・体力極大。",
+    signature:{id:"gd_aura", icon:"⭕", name:"聖なる領域", max:5,
+      text:lv=>`オーラ範囲+25% & ダメ+20% (Lv.${lv})`, apply:p=>{p.mArea*=1.25;p.mDmg*=1.2;}}},
+  {name:"ガンナー", emoji:"🔫", color:"#ffae9e", stats:{hp:95,spd:3.1,dmg:0.9}, weapon:"bullet",
+    desc:"最寄りの敵を高速連射。",
+    signature:{id:"gn_rapid", icon:"⚡", name:"フルオート", max:5,
+      text:lv=>`攻撃速度-15% & 投射数+1 (Lv.${lv})`, apply:p=>{p.mRate*=0.85; if(lv%2===0)p.projCount++;}}},
+  {name:"ウィザード", emoji:"⚡", color:"#fff59e", stats:{hp:80,spd:3,dmg:1.1}, weapon:"lightning",
+    desc:"ランダムな敵に落雷。",
+    signature:{id:"wz_chain", icon:"🌩️", name:"連鎖雷", max:4,
+      text:lv=>`落雷数+1 & ダメ+15% (Lv.${lv})`, apply:p=>{p.projCount++;p.mDmg*=1.15;}}},
+  {name:"バーサーカー", emoji:"🪓", color:"#ff9e9e", stats:{hp:110,spd:3,dmg:1.0}, weapon:"axe", trait:"rage",
+    desc:"HPが減るほど攻撃力上昇。",
+    signature:{id:"bs_rage", icon:"🔥", name:"血の渇き", max:5,
+      text:lv=>`激昂倍率強化 & 攻撃速度-8% (Lv.${lv})`, apply:p=>{p.rageBonus+=0.4;p.mRate*=0.92;}}},
+  {name:"ヴァンパイア", emoji:"🦇", color:"#ce9eff", stats:{hp:100,spd:3.2,dmg:1.0}, weapon:"bloodblade", trait:"lifesteal",
+    desc:"与ダメージの一部を回復。",
+    signature:{id:"vp_drain", icon:"🩸", name:"吸血強化", max:5,
+      text:lv=>`吸血率+4% & 最大HP+15 (Lv.${lv})`, apply:p=>{p.lifesteal+=0.04;p.maxHp+=15;p.hp+=15;}}},
+  {name:"サモナー", emoji:"👻", color:"#9effcf", stats:{hp:90,spd:3,dmg:0.95}, weapon:"familiar",
+    desc:"自動追尾する使い魔。",
+    signature:{id:"sm_swarm", icon:"👻", name:"使い魔の群れ", max:5,
+      text:lv=>`使い魔+1 & 追尾ダメ+15% (Lv.${lv})`, apply:p=>{p.projCount++;p.mDmg*=1.15;}}},
+  {name:"ニンジャ", emoji:"🥷", color:"#c0c0d0", stats:{hp:85,spd:3.8,dmg:0.8}, weapon:"shuriken",
+    desc:"8方向に手裏剣・俊足。",
+    signature:{id:"nj_storm", icon:"🌪️", name:"手裏剣嵐", max:5,
+      text:lv=>`手裏剣+2方向 & 移動速度+8% (Lv.${lv})`, apply:p=>{p.projCount++;p.spd*=1.08;}}},
+];
+
+const STAGES = [
+  {name:"草原", emoji:"🌿", bg:"#16241b", grid:"#1e3326", spawn:1.0, hpMul:1.0, desc:"はじまりの地"},
+  {name:"洞窟", emoji:"🕳️", bg:"#1a1a22", grid:"#2a2a36", spawn:1.2, hpMul:1.3, desc:"敵が硬い"},
+  {name:"溶岩地帯", emoji:"🌋", bg:"#2a1614", grid:"#3a201c", spawn:1.4, hpMul:1.6, desc:"高速ラッシュ"},
+  {name:"氷河", emoji:"❄️", bg:"#14222a", grid:"#1e3340", spawn:1.6, hpMul:2.0, desc:"大群が襲う"},
+  {name:"魔界", emoji:"💀", bg:"#1c121f", grid:"#2c1c30", spawn:2.0, hpMul:2.8, desc:"最終決戦"},
+];
+
+/* 共通強化プール */
+function buildUpgradePool(){ return [
+  {id:"dmg",   icon:"💥", name:"攻撃力アップ", max:8, text:lv=>`与ダメージ +20% (Lv.${lv})`, apply:p=>p.mDmg*=1.2},
+  {id:"rate",  icon:"⚡", name:"攻撃速度アップ", max:8, text:lv=>`攻撃間隔 -12% (Lv.${lv})`, apply:p=>p.mRate*=0.88},
+  {id:"spd",   icon:"👟", name:"移動速度アップ", max:5, text:lv=>`移動速度 +12% (Lv.${lv})`, apply:p=>p.spd*=1.12},
+  {id:"hp",    icon:"❤️", name:"最大HPアップ", max:6, text:lv=>`最大HP +25 & 全回復 (Lv.${lv})`, apply:p=>{p.maxHp+=25;p.hp=p.maxHp;}},
+  {id:"proj",  icon:"➕", name:"投射数アップ", max:4, text:lv=>`同時攻撃数 +1 (Lv.${lv})`, apply:p=>p.projCount++},
+  {id:"area",  icon:"⭕", name:"範囲アップ", max:5, text:lv=>`攻撃範囲・弾サイズ +20% (Lv.${lv})`, apply:p=>p.mArea*=1.2},
+  {id:"pierce",icon:"🎯", name:"貫通アップ", max:4, text:lv=>`貫通回数 +1 (Lv.${lv})`, apply:p=>p.pierce++},
+  {id:"regen", icon:"💗", name:"自動回復", max:5, text:lv=>`毎秒HP回復 +0.6 (Lv.${lv})`, apply:p=>p.regen+=0.6},
+  {id:"magnet",icon:"🧲", name:"取得範囲アップ", max:4, text:lv=>`経験値取得範囲 +30% (Lv.${lv})`, apply:p=>p.magnet*=1.3},
+  {id:"crit",  icon:"✨", name:"クリティカル", max:5, text:lv=>`クリ率 +8% (2倍ダメージ) (Lv.${lv})`, apply:p=>p.crit+=0.08},
+];}
+
+let game=null, selChar=null, selStage=null;
+const keys={};
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+
+let touchVec={x:0,y:0,active:false};
+const joy=$('joy'), joyStick=$('joyStick');
+let joyBase=null;
+cv.addEventListener('touchstart',e=>{ e.preventDefault();
+  const t=e.touches[0]; joyBase={x:t.clientX,y:t.clientY};
+  joy.style.display='block'; joy.style.left=(t.clientX-60)+'px'; joy.style.top=(t.clientY-60)+'px';
+  touchVec.active=true;
+},{passive:false});
+cv.addEventListener('touchmove',e=>{ e.preventDefault();
+  if(!joyBase)return; const t=e.touches[0];
+  let dx=t.clientX-joyBase.x, dy=t.clientY-joyBase.y;
+  const d=Math.hypot(dx,dy)||1, max=45, cl=Math.min(d,max);
+  joyStick.style.left=(35+dx/d*cl)+'px'; joyStick.style.top=(35+dy/d*cl)+'px';
+  touchVec.x=dx/d; touchVec.y=dy/d;
+},{passive:false});
+cv.addEventListener('touchend',e=>{ e.preventDefault();
+  joy.style.display='none'; joyStick.style.left='35px'; joyStick.style.top='35px';
+  touchVec.active=false; touchVec.x=0; touchVec.y=0; joyBase=null;
+},{passive:false});
+
+$('startBtn').onclick=()=>{ show('charScreen'); buildCharGrid(); };
+$('retryBtn').onclick=()=>{ show('titleScreen'); };
+
+function show(id){
+  ['titleScreen','charScreen','stageScreen','upgradeScreen','resultScreen'].forEach(s=>$(s).classList.add('hidden'));
+  $('hud').classList.add('hidden');
+  if(id) $(id).classList.remove('hidden');
+}
+
+function buildCharGrid(){
+  const g=$('charGrid'); g.innerHTML='';
+  CHARACTERS.forEach(c=>{
+    const d=document.createElement('div'); d.className='char-card';
+    d.innerHTML=`<div class="char-emoji">${c.emoji}</div>
+      <div class="char-name" style="color:${c.color}">${c.name}</div>
+      <div class="char-desc">${c.desc}</div>
+      <div class="char-skill">★固有: ${c.signature.icon}${c.signature.name}</div>`;
+    d.onclick=()=>{ selChar=c; show('stageScreen'); buildStageGrid(); };
+    g.appendChild(d);
+  });
+}
+function buildStageGrid(){
+  const g=$('stageGrid'); g.innerHTML='';
+  STAGES.forEach((s,i)=>{
+    const d=document.createElement('div'); d.className='stage-card';
+    d.innerHTML=`<div class="stage-emoji">${s.emoji}</div>
+      <div class="char-name">${i+1}. ${s.name}</div>
+      <div class="char-desc">${s.desc}</div>`;
+    d.onclick=()=>{ selStage=s; startGame(); };
+    g.appendChild(d);
+  });
+}
+
+function startGame(){
+  show(null);
+  $('hud').classList.remove('hidden');
+  const c=selChar;
+  game={
+    running:true, paused:false, time:0, kills:0,
+    player:{
+      x:0,y:0, maxHp:c.stats.hp, hp:c.stats.hp, spd:c.stats.spd,
+      mDmg:c.stats.dmg, mRate:1, mArea:1, projCount:1, pierce:0,
+      regen:0, magnet:1, crit:0, lvl:1, xp:0, xpNext:5,
+      weapon:c.weapon, trait:c.trait, color:c.color, emoji:c.emoji,
+      facing:{x:1,y:0}, attackTimer:0, invuln:0,
+      // 新ステータス（固有強化で使用）
+      dmgReduce:0, bulletSpd:1, explodeRadius:1, explodeDmg:1,
+      rageBonus:0.8, lifesteal:0.06,
+    },
+    enemies:[], bullets:[], orbs:[], boxes:[], particles:[],
+    cam:{x:0,y:0},
+    spawnTimer:0, bossTimer:30,
+    upgrades:buildUpgradePool(),
+    signature:c.signature,   // このキャラ固有の強化
+    upgradeLv:{},
+  };
+  lastT=performance.now();
+  requestAnimationFrame(loop);
+}
+
+const WEAPONS = {
+  slash:   {rate:0.8, base:22, speed:9,  size:16, life:0.4, color:"#cfe6ff", melee:true},
+  arrow:   {rate:0.7, base:16, speed:11, size:7,  life:1.2, color:"#bfffce"},
+  fireball:{rate:1.1, base:30, speed:7,  size:12, life:1.4, color:"#ffb38e", explode:true},
+  dagger:  {rate:0.28,base:9,  speed:12, size:6,  life:0.8, color:"#fff0b0"},
+  aura:    {rate:0.5, base:10, speed:0,  size:70, life:0.45,color:"#9effe6", melee:true, around:true},
+  bullet:  {rate:0.22,base:8,  speed:14, size:5,  life:0.9, color:"#ffc9b0"},
+  lightning:{rate:1.0,base:26, speed:0,  size:30, life:0.25,color:"#fff7b0", strike:true},
+  axe:     {rate:0.9, base:24, speed:8,  size:14, life:1.0, color:"#ffb0b0", arc:true},
+  bloodblade:{rate:0.65,base:20,speed:10,size:13, life:0.7, color:"#ff8ad6"},
+  familiar:{rate:1.2, base:14, speed:5,  size:11, life:3.0, color:"#b0ffe0", homing:true},
+  shuriken:{rate:0.9, base:11, speed:10, size:8,  life:1.0, color:"#d0d0e0", spread8:true},
+};
+
+function nearestEnemy(p){
+  let best=null,bd=1e9;
+  for(const e of game.enemies){ const d=dist(p.x,p.y,e.x,e.y); if(d<bd){bd=d;best=e;} }
+  return best;
+}
+
+function fire(){
+  const p=game.player, w=WEAPONS[p.weapon];
+  const dmgMul = p.mDmg * (p.trait==="rage" ? (1+ (1-p.hp/p.maxHp)*p.rageBonus) : 1);
+  const dmg = w.base * dmgMul;
+  const count = p.projCount;
+  const sz = w.size * p.mArea;
+  const spd = w.speed * p.bulletSpd;
+
+  const spawnBullet=(dx,dy,opts={})=>{
+    game.bullets.push({ x:p.x, y:p.y, dx, dy, spd,
+      dmg, size:sz, life:w.life, color:w.color,
+      pierce:p.pierce, hitSet:new Set(),
+      melee:!!w.melee, explode:!!w.explode, around:!!w.around,
+      strike:!!w.strike, homing:!!w.homing, ...opts });
+  };
+
+  if(w.around){ spawnBullet(0,0,{follow:true}); return; }
+  if(w.strike){
+    for(let i=0;i<count;i++){
+      const e=game.enemies[Math.floor(Math.random()*game.enemies.length)];
+      if(e) game.bullets.push({x:e.x,y:e.y,dx:0,dy:0,spd:0,dmg,size:sz,
+        life:w.life,color:w.color,pierce:99,hitSet:new Set(),strike:true});
+    }
+    return;
+  }
+  if(w.spread8){
+    const n=8+(count-1)*2;
+    for(let i=0;i<n;i++){ const a=Math.PI*2*i/n; spawnBullet(Math.cos(a),Math.sin(a)); }
+    return;
+  }
+  if(w.homing){
+    for(let i=0;i<count;i++){ const a=rand(0,Math.PI*2); spawnBullet(Math.cos(a),Math.sin(a),{homing:true}); }
+    return;
+  }
+  const t=nearestEnemy(p);
+  let baseA = t ? Math.atan2(t.y-p.y,t.x-p.x) : Math.atan2(p.facing.y,p.facing.x);
+  const spread=0.25;
+  for(let i=0;i<count;i++){ const off=(i-(count-1)/2)*spread; const a=baseA+off; spawnBullet(Math.cos(a),Math.sin(a)); }
+}
+
+function spawnEnemy(isBoss=false){
+  const p=game.player;
+  const ang=rand(0,Math.PI*2), rd=Math.max(W,H)*0.7;
+  const x=p.x+Math.cos(ang)*rd, y=p.y+Math.sin(ang)*rd;
+  const hpMul=selStage.hpMul*(1+game.time/90);
+  if(isBoss){
+    game.enemies.push({x,y,boss:true, hp:380*hpMul, maxHp:380*hpMul, spd:1.3, r:34, dmg:24, color:"#ff4d6d", xp:60});
+  }else{
+    const tier=Math.random();
+    let base={hp:18,spd:1.5,r:14,dmg:8,xp:1,color:"#ff7a9c"};
+    if(tier>0.85){ base={hp:55,spd:1.1,r:20,dmg:14,xp:3,color:"#d65cff"}; }
+    else if(tier>0.6){ base={hp:30,spd:1.9,r:15,dmg:10,xp:2,color:"#ffae5c"}; }
+    game.enemies.push({x,y,boss:false, hp:base.hp*hpMul,maxHp:base.hp*hpMul,
+      spd:base.spd,r:base.r,dmg:base.dmg,color:base.color,xp:base.xp});
+  }
+}
+
+function hitEnemy(e,b){
+  let dmg=b.dmg, crit=false;
+  if(Math.random()<game.player.crit){ dmg*=2; crit=true; }
+  e.hp-=dmg;
+  if(game.player.trait==="lifesteal"){
+    game.player.hp=Math.min(game.player.maxHp, game.player.hp+dmg*game.player.lifesteal);
+  }
+  spawnFloat(e.x,e.y-e.r, Math.round(dmg), crit?'#fff35c':'#ffffff', crit?18:13);
+  for(let i=0;i<4;i++) game.particles.push({x:e.x,y:e.y,dx:rand(-2,2),dy:rand(-2,2),life:0.4,color:e.color,size:rand(2,4)});
+  if(b.explode){
+    const rad=60*game.player.explodeRadius;
+    for(const e2 of game.enemies){ if(e2!==e && dist(e.x,e.y,e2.x,e2.y)<rad){ e2.hp-=dmg*0.5*game.player.explodeDmg; if(e2.hp<=0)killEnemy(e2);} }
+  }
+  if(e.hp<=0) killEnemy(e);
+}
+function killEnemy(e){
+  if(e.dead)return;
+  game.kills++; e.dead=true;
+  game.orbs.push({x:e.x,y:e.y,xp:e.xp});
+  for(let i=0;i<8;i++) game.particles.push({x:e.x,y:e.y,dx:rand(-3,3),dy:rand(-3,3),life:0.5,color:e.color,size:rand(2,5)});
+  if(e.boss){ game.boxes.push({x:e.x,y:e.y}); }
+}
+
+function gainXp(n){
+  const p=game.player; p.xp+=n;
+  while(p.xp>=p.xpNext){ p.xp-=p.xpNext; p.lvl++; p.xpNext=Math.floor(p.xpNext*1.35+3); openUpgrade(); }
+}
+
+/* レベルアップ3択（固有強化が枠に混ざる） */
+function openUpgrade(){
+  game.paused=true;
+  const sig=game.signature;
+  const sigLv=game.upgradeLv[sig.id]||0;
+  let candidates=game.upgrades.filter(u=>(game.upgradeLv[u.id]||0)<u.max);
+  // 固有強化を候補に（上限未満なら高確率で1枠確保）
+  let picks=[];
+  if(sigLv<sig.max && Math.random()<0.55){
+    picks.push({...sig, _sig:true});
+  }
+  const shuffled=[...candidates].sort(()=>Math.random()-0.5);
+  for(const u of shuffled){ if(picks.length>=3)break; picks.push(u); }
+  // 候補が3未満でも、最低1つ（HP回復フォールバック）は出す
+  if(picks.length===0){
+    picks.push({id:"_heal",icon:"❤️",name:"応急手当",max:99,text:()=>"HPを全回復",apply:p=>p.hp=p.maxHp});
+  }
+
+  const box=$('upgradeCards'); box.innerHTML='';
+  picks.forEach(u=>{
+    const lv=(game.upgradeLv[u.id]||0)+1;
+    const d=document.createElement('div');
+    d.className='up-card'+(u._sig?' signature':'');
+    d.innerHTML=`${u._sig?'<div class="up-tag">★ 固有スキル</div>':''}
+      <div class="up-icon">${u.icon}</div>
+      <div class="up-name">${u.name}</div>
+      <div class="up-lvl">Lv.${lv}${u.max<90?' / '+u.max:''}</div>
+      <div class="up-text">${u.text(lv)}</div>`;
+    d.onclick=()=>{
+      u.apply(game.player);
+      if(u.id!=="_heal") game.upgradeLv[u.id]=lv;
+      $('upgradeScreen').classList.add('hidden');
+      game.paused=false; lastT=performance.now();
+    };
+    box.appendChild(d);
+  });
+  $('upgradeScreen').classList.remove('hidden');
+}
+
+/* ===== 宝箱ガチャ（バグ修正版） ===== */
+const RARITY=[
+  {name:"COMMON", color:"#aaccff", rays:false, n:1},
+  {name:"RARE ✦", color:"#5cff9e", rays:false, n:2},
+  {name:"EPIC ✦✦", color:"#c25cff", rays:true, n:3},
+  {name:"LEGENDARY ✦✦✦", color:"#ffd95c", rays:true, n:4},
+];
+let gachaState="idle"; // idle | playing | revealed
+
+function openGacha(){
+  game.paused=true;
+  gachaState="playing";
+  const r=Math.random();
+  const rar = r>0.92?RARITY[3] : r>0.72?RARITY[2] : r>0.4?RARITY[1] : RARITY[0];
+  const fx=$('gachaFx'), rays=$('gachaRays'), reveal=$('gachaReveal');
+  fx.classList.remove('hidden');
+  reveal.classList.remove('show'); reveal.innerHTML='';
+  rays.style.opacity='0';
+  $('gachaBox').textContent='🎁'; $('gachaBox').style.display='block';
+
+  setTimeout(()=>{ $('gachaBox').textContent='✨'; if(rar.rays) rays.style.opacity='1'; },900);
+  setTimeout(()=>{
+    const got=[];
+    for(let i=0;i<rar.n;i++){
+      // 共通＋固有の中から上限未満を抽選
+      let pool=game.upgrades.filter(u=>(game.upgradeLv[u.id]||0)<u.max);
+      const sig=game.signature;
+      if((game.upgradeLv[sig.id]||0)<sig.max) pool.push({...sig,_sig:true});
+      if(!pool.length) break;
+      const u=pool[Math.floor(Math.random()*pool.length)];
+      u.apply(game.player);
+      game.upgradeLv[u.id]=(game.upgradeLv[u.id]||0)+1;
+      got.push((u._sig?'★':'')+u.icon+u.name);
+    }
+    if(got.length===0){ // 全部上限 → ボーナス
+      game.player.hp=game.player.maxHp;
+      game.player.mDmg*=1.05;
+      got.push('💎 全強化MAX! 攻撃力+5%＆全回復');
+    }
+    reveal.style.color=rar.color;
+    reveal.innerHTML=`${rar.name}<br><span style="font-size:18px;color:#fff">`+
+      got.join('<br>')+`</span><br><span style="font-size:14px;color:#9aa0c0">タップ / クリックで閉じる</span>`;
+    reveal.classList.add('show');
+    gachaState="revealed";
+  },1300);
+}
+
+function closeGacha(){
+  if(gachaState!=="revealed") return; // 演出完了前は閉じない＝早押しバグ防止
+  $('gachaFx').classList.add('hidden');
+  gachaState="idle";
+  game.paused=false;
+  lastT=performance.now();
+}
+// クリック/タッチ どちらでも閉じる（一度だけ登録）
+$('gachaFx').addEventListener('click', closeGacha);
+$('gachaFx').addEventListener('touchend', e=>{ e.preventDefault(); closeGacha(); },{passive:false});
+
+function spawnFloat(wx,wy,txt,color,size){
+  if(!game)return;
+  const sx=wx-game.cam.x+W/2, sy=wy-game.cam.y+H/2;
+  const el=document.createElement('div');
+  el.className='float'; el.textContent=txt;
+  el.style.left=sx+'px'; el.style.top=sy+'px';
+  el.style.color=color; el.style.fontSize=size+'px';
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(),800);
+}
+
+let lastT=0;
+function loop(now){
+  if(!game||!game.running) return;
+  let dt=(now-lastT)/1000; lastT=now;
+  if(dt>0.05)dt=0.05;
+  if(!game.paused){ update(dt); }
+  render();
+  requestAnimationFrame(loop);
+}
+
+function update(dt){
+  const p=game.player;
+  game.time+=dt;
+
+  let mx=0,my=0;
+  if(keys['w']||keys['arrowup'])my-=1;
+  if(keys['s']||keys['arrowdown'])my+=1;
+  if(keys['a']||keys['arrowleft'])mx-=1;
+  if(keys['d']||keys['arrowright'])mx+=1;
+  if(touchVec.active){ mx=touchVec.x; my=touchVec.y; }
+  const ml=Math.hypot(mx,my);
+  if(ml>0){ mx/=ml; my/=ml; p.facing={x:mx,y:my}; }
+  p.x+=mx*p.spd*60*dt; p.y+=my*p.spd*60*dt;
+
+  game.cam.x+=(p.x-game.cam.x)*0.12;
+  game.cam.y+=(p.y-game.cam.y)*0.12;
+
+  if(p.regen>0) p.hp=Math.min(p.maxHp,p.hp+p.regen*dt);
+  if(p.invuln>0)p.invuln-=dt;
+
+  const w=WEAPONS[p.weapon];
+  p.attackTimer-=dt;
+  if(p.attackTimer<=0){ fire(); p.attackTimer=w.rate*p.mRate; }
+
+  game.spawnTimer-=dt;
+  const interval=Math.max(0.18, (1.1 - game.time/120)/selStage.spawn);
+  if(game.spawnTimer<=0){
+    const batch=1+Math.floor(game.time/40);
+    for(let i=0;i<batch;i++)spawnEnemy(false);
+    game.spawnTimer=interval;
+  }
+  game.bossTimer-=dt;
+  if(game.bossTimer<=0){ spawnEnemy(true); game.bossTimer=35; }
+
+  for(const e of game.enemies){
+    const a=Math.atan2(p.y-e.y,p.x-e.x);
+    e.x+=Math.cos(a)*e.spd*60*dt; e.y+=Math.sin(a)*e.spd*60*dt;
+    if(dist(e.x,e.y,p.x,p.y)<e.r+12 && p.invuln<=0){
+      const dmg=Math.max(1, e.dmg*(1-p.dmgReduce));
+      p.hp-=dmg; p.invuln=0.6;
+      spawnFloat(p.x,p.y-20,'-'+Math.round(dmg),'#ff5d6d',16);
+      if(p.hp<=0){ gameOver(); return; }
+    }
+  }
+  for(let i=0;i<game.enemies.length;i++){
+    const e=game.enemies[i];
+    for(let j=i+1;j<game.enemies.length;j++){
+      const f=game.enemies[j], d=dist(e.x,e.y,f.x,f.y), min=e.r+f.r;
+      if(d<min&&d>0){ const o=(min-d)/2, a=Math.atan2(f.y-e.y,f.x-e.x);
+        e.x-=Math.cos(a)*o; e.y-=Math.sin(a)*o; f.x+=Math.cos(a)*o; f.y+=Math.sin(a)*o; }
+    }
+  }
+
+  for(const b of game.bullets){
+    if(b.follow){ b.x=p.x; b.y=p.y; }
+    else if(b.homing){
+      const t=nearestEnemy(p);
+      if(t){ const a=Math.atan2(t.y-b.y,t.x-b.x);
+        b.dx+=(Math.cos(a)-b.dx)*0.08; b.dy+=(Math.sin(a)-b.dy)*0.08; }
+      const l=Math.hypot(b.dx,b.dy)||1; b.dx/=l; b.dy/=l;
+      b.x+=b.dx*b.spd*60*dt; b.y+=b.dy*b.spd*60*dt;
+    } else { b.x+=b.dx*b.spd*60*dt; b.y+=b.dy*b.spd*60*dt; }
+    b.life-=dt;
+    for(const e of game.enemies){
+      if(e.dead||b.hitSet.has(e)) continue;
+      if(dist(b.x,b.y,e.x,e.y)<b.size+e.r){
+        hitEnemy(e,b); b.hitSet.add(e);
+        if(!b.around && !b.strike){ if(b.pierce>0) b.pierce--; else b.life=0; }
+        if(b.explode){ b.life=0; }
+        break;
+      }
+    }
+  }
+
+  for(const o of game.orbs){
+    const d=dist(o.x,o.y,p.x,p.y), range=80*p.magnet;
+    if(d<range){ const a=Math.atan2(p.y-o.y,p.x-o.x);
+      const pull=Math.max(4,(range-d)/range*12);
+      o.x+=Math.cos(a)*pull; o.y+=Math.sin(a)*pull; }
+    if(d<18){ o.dead=true; gainXp(o.xp); }
+  }
+  for(const bx of game.boxes){
+    if(!bx.dead && dist(bx.x,bx.y,p.x,p.y)<28){ bx.dead=true; openGacha(); }
+  }
+  for(const pa of game.particles){ pa.x+=pa.dx; pa.y+=pa.dy; pa.life-=dt; pa.dx*=0.92; pa.dy*=0.92; }
+
+  game.enemies=game.enemies.filter(e=>!e.dead);
+  game.bullets=game.bullets.filter(b=>b.life>0);
+  game.orbs=game.orbs.filter(o=>!o.dead);
+  game.boxes=game.boxes.filter(b=>!b.dead);
+  game.particles=game.particles.filter(pa=>pa.life>0);
+
+  updateHud();
+}
+
+function updateHud(){
+  const p=game.player;
+  $('xpFill').style.width=(p.xp/p.xpNext*100)+'%';
+  $('hpFill').style.width=clamp(p.hp/p.maxHp*100,0,100)+'%';
+  $('lvlText').textContent='Lv.'+p.lvl;
+  $('killText').textContent='☠ '+game.kills;
+  const m=Math.floor(game.time/60), s=Math.floor(game.time%60);
+  $('timerText').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+}
+
+function render(){
+  const p=game.player, cam=game.cam;
+  ctx.fillStyle=selStage.bg; ctx.fillRect(0,0,W,H);
+  const gs=80, ox=-((cam.x%gs)+gs)%gs, oy=-((cam.y%gs)+gs)%gs;
+  ctx.strokeStyle=selStage.grid; ctx.lineWidth=1; ctx.beginPath();
+  for(let x=ox;x<W;x+=gs){ ctx.moveTo(x,0); ctx.lineTo(x,H); }
+  for(let y=oy;y<H;y+=gs){ ctx.moveTo(0,y); ctx.lineTo(W,y); }
+  ctx.stroke();
+
+  const tx=x=>x-cam.x+W/2, ty=y=>y-cam.y+H/2;
+
+  for(const o of game.orbs){ ctx.fillStyle='#4be1ff'; ctx.beginPath(); ctx.arc(tx(o.x),ty(o.y),5,0,7); ctx.fill(); }
+  for(const bx of game.boxes){
+    ctx.font='28px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    const bob=Math.sin(game.time*4)*3; ctx.fillText('🎁',tx(bx.x),ty(bx.y)+bob);
+  }
+  for(const e of game.enemies){
+    const ex=tx(e.x),ey=ty(e.y);
+    ctx.fillStyle=e.color; ctx.beginPath(); ctx.arc(ex,ey,e.r,0,7); ctx.fill();
+    if(e.boss){
+      ctx.strokeStyle='#fff'; ctx.lineWidth=3; ctx.stroke();
+      ctx.fillStyle='#000'; ctx.fillRect(ex-30,ey-e.r-12,60,6);
+      ctx.fillStyle='#ff4d6d'; ctx.fillRect(ex-30,ey-e.r-12,60*e.hp/e.maxHp,6);
+    }
+    ctx.fillStyle='rgba(0,0,0,.4)'; ctx.beginPath();
+    ctx.arc(ex-e.r*0.3,ey-e.r*0.2,e.r*0.18,0,7);
+    ctx.arc(ex+e.r*0.3,ey-e.r*0.2,e.r*0.18,0,7); ctx.fill();
+  }
+  for(const b of game.bullets){
+    const bx=tx(b.x),by=ty(b.y);
+    ctx.fillStyle=b.color; ctx.globalAlpha=b.around?0.25:1;
+    if(b.strike){
+      ctx.globalAlpha=clamp(b.life/0.25,0,1);
+      ctx.fillRect(bx-3,by-300,6,600);
+      ctx.beginPath(); ctx.arc(bx,by,b.size,0,7); ctx.fill();
+    }else{ ctx.beginPath(); ctx.arc(bx,by,b.size,0,7); ctx.fill(); }
+    ctx.globalAlpha=1;
+  }
+  for(const pa of game.particles){
+    ctx.globalAlpha=clamp(pa.life*2,0,1); ctx.fillStyle=pa.color;
+    ctx.fillRect(tx(pa.x)-pa.size/2,ty(pa.y)-pa.size/2,pa.size,pa.size);
+  }
+  ctx.globalAlpha=1;
+  const px=tx(p.x),py=ty(p.y);
+  if(!(p.invuln>0 && Math.floor(game.time*20)%2)){
+    ctx.beginPath(); ctx.arc(px,py,14,0,7); ctx.fillStyle=p.color; ctx.fill();
+    ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke();
+    ctx.font='20px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(p.emoji,px,py);
+  }
+}
+
+function gameOver(){
+  game.running=false;
+  $('resultTitle').textContent='GAME OVER';
+  const m=Math.floor(game.time/60), s=Math.floor(game.time%60);
+  $('resultStats').innerHTML=`生存時間 ${m}:${String(s).padStart(2,'0')} ／ 撃破 ${game.kills} ／ Lv.${game.player.lvl}`;
+  show('resultScreen');
+}
+</script>
+</body>
+</html>
